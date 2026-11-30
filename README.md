@@ -30,7 +30,7 @@ pip install pytest
 Proyecto-Final/
 ├── src/                      # Módulos del programa (vector, ray, camera, geometry, material, scene, renderer)
 ├── tests/                    # Pruebas unitarias con pytest
-├── scenes/                   # Escenas de prueba (.json), imágenes generadas (.ppm) y SCENES.md
+├── scenes/                   # Escenas de prueba (.json), renders originales (.ppm), vistas previas (.png) y SCENES.md
 ├── ejemplos/                 # Escena básica de prueba rápida
 ├── raytracer.py              # Punto de entrada CLI
 ├── README.md                 # Documentación principal del proyecto
@@ -48,6 +48,8 @@ python3 raytracer.py scenes/escena2_dos_luces.json scenes/escena2_dos_luces.ppm 
 python3 raytracer.py scenes/escena3_benchmark.json scenes/escena3_benchmark.ppm --trabajadores 4
 python3 raytracer.py scenes/escena_extras.json scenes/escena_extras.ppm --trabajadores 4
 ```
+
+Para consultar la descripción detallada de cada escena y sus parámetros, revisar scenes/SCENES.md.
 
 ## Ejecución de pruebas
 Para correr toda la suite de pruebas unitarias (vectores, rayos, cámara, figuras geométricas, materiales, escenas, renderizador y paralelismo): `pytest -v`.
