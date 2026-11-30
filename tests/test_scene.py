@@ -2,7 +2,7 @@ import json
 import pytest
 
 from raytracer import main
-from src.scene import DatosEsfera, DatosPlano, SceneError, cargar_escena
+from src.scene import DatosEsfera, DatosPlano, DatosCilindro, DatosCubo, DatosTriangulo, SceneError, cargar_escena
 from src.vector import Vector3D
 
 
@@ -111,3 +111,88 @@ def test_cli_archivo_inexistente_no_lanza_excepcion(capsys):
 
     assert codigo == 1
     assert "Error al cargar la escena" in captura.err
+
+def test_cargar_nuevas_figuras_y_refraccion(tmp_path):
+    datos = json.loads(json.dumps(ESCENA_VALIDA))
+    datos["objetos"] = [
+        {
+            "tipo": "triangulo",
+            "v0": [-1, 0, -2],
+            "v1": [1, 0, -2],
+            "v2": [0, 2, -2],
+            "color": [0.9, 0.7, 0.1],
+        },
+        {
+            "tipo": "cubo",
+            "centro": [2, 0.5, -2],
+            "tamano": [1.0, 2.0, 1.5],
+            "color": [0.2, 0.8, 0.3],
+        },
+        {
+            "tipo": "cilindro",
+            "centro": [-2, 1, -2],
+            "radio": 0.5,
+            "altura": 2.0,
+            "color": [0.2, 0.4, 0.9],
+        },
+        {
+            "tipo": "esfera",
+            "centro": [0, 0, 0],
+            "radio": 0.8,
+            "color": [1.0, 1.0, 1.0],
+            "transparencia": 0.85,
+            "ior": 1.5,
+        },
+    ]
+    archivo = tmp_path / "escena_extras.json"
+    archivo.write_text(json.dumps(datos), encoding="utf-8")
+
+    escena = cargar_escena(archivo)
+
+    assert isinstance(escena.objetos[0], DatosTriangulo)
+    assert escena.objetos[0].v2 == Vector3D(0, 2, -2)
+
+    assert isinstance(escena.objetos[1], DatosCubo)
+    assert escena.objetos[1].tamano == Vector3D(1.0, 2.0, 1.5)
+
+    assert isinstance(escena.objetos[2], DatosCilindro)
+    assert escena.objetos[2].eje == Vector3D(0.0, 1.0, 0.0)
+
+    assert isinstance(escena.objetos[3], DatosEsfera)
+    assert escena.objetos[3].transparencia == 0.85
+    assert escena.objetos[3].ior == 1.5
+
+
+def test_triangulo_colineal_invalido(tmp_path):
+    datos = json.loads(json.dumps(ESCENA_VALIDA))
+    datos["objetos"] = [
+        {
+            "tipo": "triangulo",
+            "v0": [0, 0, 0],
+            "v1": [1, 1, 1],
+            "v2": [2, 2, 2],
+            "color": [1, 0, 0],
+        }
+    ]
+    archivo = tmp_path / "triangulo_malo.json"
+    archivo.write_text(json.dumps(datos), encoding="utf-8")
+
+    with pytest.raises(SceneError, match="colineales"):
+        cargar_escena(archivo)
+
+
+def test_parametros_refraccion_invalidos(tmp_path):
+    datos = json.loads(json.dumps(ESCENA_VALIDA))
+    datos["objetos"][0]["transparencia"] = 1.5
+    archivo = tmp_path / "transp_mala.json"
+    archivo.write_text(json.dumps(datos), encoding="utf-8")
+
+    with pytest.raises(SceneError, match="transparencia"):
+        cargar_escena(archivo)
+
+    datos["objetos"][0]["transparencia"] = 0.5
+    datos["objetos"][0]["ior"] = 0.8
+    archivo.write_text(json.dumps(datos), encoding="utf-8")
+
+    with pytest.raises(SceneError, match="ior"):
+        cargar_escena(archivo)
