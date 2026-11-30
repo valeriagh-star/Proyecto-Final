@@ -3,12 +3,15 @@ from src.vector import Vector3D
 
 class Material:
     """
-    Representa el material de un objeto y calcula su iluminación.
+    Representa el material de un objeto y calcula su iluminación
+    y propiedades de refracción (transparencia e índice de refracción).
     """
 
-    def __init__(self, color, ambient=0.1):
+    def __init__(self, color, ambient=0.1, transparency=0.0, ior=1.0):
         self.color = color
-        self.ambient = ambient
+        self.ambient = float(ambient)
+        self.transparency = max(0.0, min(1.0, float(transparency)))
+        self.ior = float(ior)
 
     def calculate_lighting(self, normal, lights):
         """

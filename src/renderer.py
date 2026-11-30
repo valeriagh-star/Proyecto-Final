@@ -25,11 +25,13 @@ from multiprocessing import Pool
 from typing import List, Optional, Tuple
 
 from src.camera import Camera
-from src.geometry import Plane, Sphere
+from src.geometry import Plane, Sphere, Cube, Cylinder, Triangle
 from src.material import Material
 from src.ray import Ray
-from src.scene import DatosEsfera, DatosPlano, Escena
+from src.scene import DatosEsfera, DatosPlano, DatosCubo, DatosCilindro, DatosTriangulo, Escena
 from src.vector import Vector3D
+
+MAX_PROFUNDIDAD_RAYO = 5
 
 
 def _construir_objetos(escena: Escena) -> List[Tuple[object, Material]]:
@@ -64,13 +66,20 @@ def _construir_objetos(escena: Escena) -> List[Tuple[object, Material]]:
             geometria = Sphere(objeto.centro, objeto.radio)
         elif isinstance(objeto, DatosPlano):
             geometria = Plane(objeto.punto, objeto.normal)
+        elif isinstance(objeto, DatosTriangulo):
+            geometria = Triangle(objeto.v0, objeto.v1, objeto.v2)
+        elif isinstance(objeto, DatosCubo):
+            geometria = Cube(objeto.centro, objeto.tamano)
+        elif isinstance(objeto, DatosCilindro):
+            geometria = Cylinder(
+                objeto.centro, objeto.radio, objeto.altura, objeto.eje
+            )
         else:
             # Ignoramos de forma segura cualquier tipo desconocido
             continue
 
-        # Asociamos el color propio del objeto con la luz ambiental de la escena
-        # para que las zonas sin luz directa conserven un tono base visible.
-        material = Material(objeto.color, escena.luz_ambiental)
+        # Asociamos el color propio del objeto con la luz ambiental de la escena para que las zonas sin luz directa conserven un tono base visible.
+        material = Material(objeto.color, escena.luz_ambiental, transparency=getattr(objeto, "transparencia", 0.0), ior=getattr(objeto, "ior", 1.0))
         objetos.append((geometria, material))
 
     # Devolvemos la lista con todos los objetos preparados.
@@ -114,8 +123,7 @@ def _hay_sombra(
         bool: `True` si un objeto bloquea la luz; `False` si el camino está libre.
     """
 
-    # Se utiliza una distancia muy pequeña para evitar errores
-    # al lanzar el rayo desde la superficie de un objeto.
+    # Se utiliza una distancia muy pequeña para evitar errores al lanzar el rayo desde la superficie de un objeto.
     epsilon = 1e-6
 
     # Si la luz está del mismo lado que la normal, desplazamos hacia afuera (+epsilon);
@@ -179,7 +187,7 @@ def _interseccion_mas_cercana(
 
 
 def _trazar_rayo(
-    ray: Ray, escena: Escena, objetos_render: List[Tuple[object, Material]]
+    ray: Ray, escena: Escena, objetos_render: List[Tuple[object, Material]], profundidad: int = 0
 ) -> Vector3D:
     """Calcula el color RGB final de un único rayo en la escena.
 
@@ -214,6 +222,18 @@ def _trazar_rayo(
     punto = ray.at(t)
     normal = geom.normal_at(punto)
 
+    # Orientamos la normal contra el rayo incidente y determinamos si entra o sale del medio
+    cos_i = ray.direction.dot(normal)
+    if cos_i < 0.0:
+        # El rayo entra desde el aire (n1 = 1.0) hacia el material (n2 = material.ior)
+        normal_orientada = normal
+        n1, n2 = 1.0, material.ior
+    else:
+        # El rayo sale desde el interior del material (n1 = material.ior) hacia el aire (n2 = 1.0)
+        normal_orientada = -normal
+        n1, n2 = material.ior, 1.0
+
+    # Iluminación local (ambiental + difusa de Lambert)
     luces_info = []
     for luz in escena.luces:
         # Vector desde el punto de superficie hacia la posición de la luz
@@ -224,7 +244,7 @@ def _trazar_rayo(
         # Comprobamos si algún objeto proyecta sombra sobre este punto
         bloqueada = _hay_sombra(
             punto,
-            normal,
+            normal_orientada,
             direccion_luz,
             distancia_luz,
             objetos_render,
@@ -232,8 +252,34 @@ def _trazar_rayo(
 
         # Guardamos la dirección, intensidad y visibilidad (not bloqueada)
         luces_info.append((direccion_luz, luz.intensidad, not bloqueada))
+    
+    color_local = material.calculate_lighting(normal_orientada, luces_info)
 
-    return material.calculate_lighting(normal, luces_info)
+    # Si el material es opaco o alcanzamos el límite de rebotes, devolvemos solo iluminación local
+    if material.transparency <= 0.0 or profundidad >= MAX_PROFUNDIDAD_RAYO:
+        return color_local
+
+    # Calculamos el rayo refractado mediante la ley de Snell
+    epsilon = 1e-4
+    dir_refractada = ray.direction.refract(normal_orientada, n1, n2)
+
+    if dir_refractada is not None:
+        # Desplazamos el origen ligeramente hacia el interior de la superficie atravesada
+        origen_refractado = punto - normal_orientada * epsilon
+        rayo_secundario = Ray(origen_refractado, dir_refractada)
+    else:
+        # Reflexión Interna Total (TIR): el ángulo supera el ángulo crítico y rebota adentro
+        dir_reflejada = ray.direction.reflect(normal_orientada)
+        origen_reflejado = punto + normal_orientada * epsilon
+        rayo_secundario = Ray(origen_reflejado, dir_reflejada)
+
+    color_transmitido = _trazar_rayo(
+        rayo_secundario, escena, objetos_render, profundidad + 1
+    )
+
+    # Combinamos el tono propio de la superficie con la luz refractada
+    opacidad = 1.0 - material.transparency
+    return color_local * opacidad + color_transmitido * material.transparency
 
 
 def _renderizar_fila(args: Tuple[int, Escena]) -> List[Vector3D]:
@@ -393,8 +439,7 @@ def write_ppm(pixel_matrix: List[List[Vector3D]], output_path: str) -> None:
         # Escribimos el ancho y el alto de la imagen.
         archivo.write(f"{width} {height}\n")
 
-        # Indicamos que el valor máximo permitido para cada componente
-        # de color será 255.
+        # Indicamos que el valor máximo permitido para cada componente de color será 255.
         archivo.write("255\n")
 
         for fila in pixel_matrix:
@@ -410,5 +455,4 @@ def write_ppm(pixel_matrix: List[List[Vector3D]], output_path: str) -> None:
                 rojo = round(color.x * 255)
                 verde = round(color.y * 255)
                 azul = round(color.z * 255)
-
                 archivo.write(f"{rojo} {verde} {azul}\n")
