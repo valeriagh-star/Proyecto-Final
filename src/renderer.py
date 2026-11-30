@@ -261,7 +261,7 @@ def _trazar_rayo(
 
     # Calculamos el rayo refractado mediante la ley de Snell
     epsilon = 1e-4
-    dir_refractada = ray.direction.refract(normal_orientada, n1, n2)
+    dir_refractada = ray.direction.refract(normal_orientada, n1 / n2)
 
     if dir_refractada is not None:
         # Desplazamos el origen ligeramente hacia el interior de la superficie atravesada
