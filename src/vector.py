@@ -1,3 +1,5 @@
+# Clase para representar un vector 3D
+
 import math
 
 class Vector3D:
@@ -6,6 +8,7 @@ class Vector3D:
         self.y = float(y)
         self.z = float(z)
 
+    # Representación legible del vector
     def __repr__(self):
         return f"Vector3D({self.x}, {self.y}, {self.z})"
 
@@ -17,11 +20,11 @@ class Vector3D:
                 math.isclose(self.y, other.y, abs_tol=1e-6) and
                 math.isclose(self.z, other.z, abs_tol=1e-6))
 
-    # Suma de vectores
+    # Suma de dos vectores
     def __add__(self, other):
         return Vector3D(self.x + other.x, self.y + other.y, self.z + other.z)
 
-    # Resta de vectores
+    # Resta de dos vectores
     def __sub__(self, other):
         return Vector3D(self.x - other.x, self.y - other.y, self.z - other.z)
 
@@ -41,18 +44,18 @@ class Vector3D:
             return Vector3D(self.x / scalar, self.y / scalar, self.z / scalar)
         return Vector3D(self.x / scalar.x, self.y / scalar.y, self.z / scalar.z)
 
-    # Producto punto
+    # Producto punto (en iluminación: N es el vector normal de la superficie y L el vector hacia la luz)
     def dot(self, other) -> float:
-        """Producto punto N · L"""
+        """Producto punto N · L (donde N es la normal y L la dirección de la luz)"""
         return self.x * other.x + self.y * other.y + self.z * other.z
 
     # Norma y normalización de vectores
     def norm(self) -> float:
-        """Magnitud o norma del vector"""
+        """Calcula la magnitud o norma del vector."""
         return math.sqrt(self.dot(self))
 
     def normalize(self):
-        """Devuelve el vector unitario (longitud 1)"""
+        """Devuelve el vector unitario (longitud 1)."""
         n = self.norm()
         if n == 0:
             return Vector3D(0.0, 0.0, 0.0)
@@ -60,7 +63,7 @@ class Vector3D:
 
     # Limitar los valores de color al rango [0.0, 1.0]
     def clamp(self, min_val=0.0, max_val=1.0):
-        """Limita cada componente al rango [0.0, 1.0]"""
+        """Limita cada componente al rango [0.0, 1.0]."""
         return Vector3D(
             max(min_val, min(max_val, self.x)),
             max(min_val, min(max_val, self.y)),
