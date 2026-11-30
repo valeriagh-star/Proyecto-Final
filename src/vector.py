@@ -69,3 +69,47 @@ class Vector3D:
             max(min_val, min(max_val, self.y)),
             max(min_val, min(max_val, self.z))
         )
+
+    # Negación unaria (-v)
+    def __neg__(self):
+        """Devuelve el vector con sus tres componentes invertidas."""
+        return Vector3D(-self.x, -self.y, -self.z)
+
+    # Producto cruz (perpendicular a dos vectores)
+    def cross(self, other):
+        """Calcula el producto cruz entre este vector y otro vector 3D."""
+        return Vector3D(
+            self.y * other.z - self.z * other.y,
+            self.z * other.x - self.x * other.z,
+            self.x * other.y - self.y * other.x
+        )
+
+    # Magnitud al cuadrado (evita math.sqrt en pruebas de distancia)
+    def length_squared(self) -> float:
+        """Calcula la longitud al cuadrado del vector (v · v)."""
+        return self.dot(self)
+
+    # Componente perpendicular de este vector respecto a un eje unitario
+    def reject(self, axis):
+        """Proyecta el vector sobre el plano perpendicular al vector unitario `axis`."""
+        return self - axis * self.dot(axis)
+    
+    # Reflexión de un vector respecto a una normal unitaria
+    def reflect(self, normal):
+        """Calcula la dirección reflejada aplicando R = I - 2 * (I · N) * N.
+
+        Donde:
+            I: Vector incidente (dirección del rayo entrante, `self`).
+            N: Vector normal unitario perpendicular a la superficie.
+            R: Vector reflejado resultante tras el rebote.
+        """
+        return self - normal * (2.0 * self.dot(normal))
+
+    # Refracción de un vector según la Ley de Snell
+    def refract(self, normal, eta: float):
+        """Calcula el vector refractado (o None si hay reflexión interna total)."""
+        cos_i = -max(-1.0, min(1.0, self.dot(normal)))
+        k = 1.0 - eta * eta * (1.0 - cos_i * cos_i)
+        if k < 0.0:
+            return None
+        return self * eta + normal * (eta * cos_i - math.sqrt(k))
