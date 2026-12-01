@@ -1,11 +1,16 @@
-"""Punto de entrada por línea de comandos (CLI) para el Ray Tracer.
+"""Interfaz de línea de comandos (CLI) del trazador de rayos.
 
-Uso:
-    python raytracer.py escena.json salida.ppm --trabajadores 4
+¿Qué es este módulo?
+Es el punto de entrada ejecutable del programa desde la terminal.
 
-Valida los argumentos de entrada, carga la escena desde el archivo JSON
-mediante src.scene y maneja cualquier error de formato o de archivo de
-forma controlada sin mostrar excepciones no capturadas.
+¿En qué se usa?
+Permite al usuario ejecutar comandos como:
+`python3 raytracer.py scenes/escena1_basica.json salida.ppm --trabajadores 4`
+
+¿Por qué está organizado en funciones (`_entero_positivo`, `construir_parser`, `main`)?
+Separar el parser y la función `main(argv)` del bloque `if __name__ == "__main__":`
+permite que `tests/test_scene.py` pruebe la CLI directamente llamando a `main([...])`
+en memoria sin tener que abrir subprocesos externos.
 """
 
 import argparse
@@ -16,16 +21,15 @@ from src.scene import SceneError, cargar_escena
 
 
 def _entero_positivo(valor: str) -> int:
-    """Validador de argparse para exigir un entero mayor o igual a 1.
+    """Validador de tipo para `argparse` que exige un número entero >= 1.
 
-    Args:
-        valor: Cadena recibida desde la línea de comandos.
+    ¿Para qué se usa?
+    Valida el valor pasado a `--trabajadores` antes de iniciar el programa.
 
-    Returns:
-        Número entero positivo convertido.
-
-    Raises:
-        argparse.ArgumentTypeError: Si el valor no es un entero >= 1.
+    ¿Por qué se creó en lugar de usar `type=int`?
+    `type=int` aceptaría `0` o `-3` procesos trabajadores. Este validador
+    lanza `argparse.ArgumentTypeError`, haciendo que `argparse` detenga la
+    ejecución y muestre un mensaje de error claro al usuario.
     """
     try:
         numero = int(valor)
@@ -41,11 +45,10 @@ def _entero_positivo(valor: str) -> int:
 
 
 def construir_parser() -> argparse.ArgumentParser:
-    """Construye y configura el parser de argumentos de la CLI.
+    """Crea y configura el analizador de argumentos de la terminal (`argparse`).
 
-    Returns:
-        Instancia de argparse.ArgumentParser con los argumentos requeridos:
-        escena, salida y --trabajadores.
+    Define dos argumentos posicionales obligatorios (`escena` y `salida`) y una
+    bandera opcional (`--trabajadores`, por defecto `1`).
     """
     parser = argparse.ArgumentParser(
         prog="raytracer.py",
@@ -72,14 +75,13 @@ def construir_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    """Ejecuta el flujo principal de la CLI.
+    """Coordina la lectura de argumentos, validación de escena y renderizado.
 
-    Args:
-        argv: Lista opcional de argumentos (útil para pruebas unitarias).
-            Si es None, argparse lee directamente sys.argv[1:].
-
-    Returns:
-        Código de salida del proceso (0 si la carga fue exitosa, 1 si hubo error).
+    ¿Por qué retorna `0` o `1`?
+    En sistemas Unix/Linux (como Fedora), los programas de terminal devuelven
+    `0` cuando terminan correctamente y un código distinto de cero (`1`) cuando
+    ocurre un error controlado (como un JSON mal formado o falta de permisos de
+    escritura), evitando mostrar trazas de excepción crudas al usuario final.
     """
     parser = construir_parser()
     args = parser.parse_args(argv)
@@ -98,11 +100,21 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     )
     print(f"Archivo de salida configurado: {args.salida}")
 
-    # Punto de integración para Ola 2 / Ola 3 (src/renderer.py):
-    # from src.renderer import renderizar
-    # renderizar(escena, args.salida, trabajadores=args.trabajadores)
+    # Importación diferida: evita cargar el motor de renderizado y `multiprocessing`
+    # si la escena JSON falló al validarse en el paso anterior.
+    from src.renderer import renderizar
+
+    try:
+        renderizar(escena, args.salida, trabajadores=args.trabajadores)
+    except (OSError, ValueError) as exc:
+        print(f"Error al generar la imagen: {exc}", file=sys.stderr)
+        return 1
+
+    print(f"Imagen generada correctamente: {args.salida}")
     return 0
 
 
+# Protección de punto de entrada: en Python es obligatoria al usar `multiprocessing`
+# para evitar que los procesos hijos vuelvan a ejecutar `main()` al importarse.
 if __name__ == "__main__":
     sys.exit(main())
