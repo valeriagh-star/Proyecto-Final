@@ -54,7 +54,10 @@ def construir_parser() -> argparse.ArgumentParser:
     """
     parser = argparse.ArgumentParser(
         prog="raytracer.py",
-        description="Ray tracer en Python 3 estándar que genera imágenes PPM a partir de una escena JSON.",
+        description=(
+            "Ray tracer en Python 3 estándar que genera imágenes PPM "
+            "a partir de una escena JSON."
+        ),
     )
     parser.add_argument(
         "escena",
@@ -85,6 +88,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = construir_parser()
     args = parser.parse_args(argv)
 
+    # Carga controlada para evitar tracebacks ante archivos inválidos o faltantes
     try:
         # Leemos el archivo JSON y lo convertimos en una escena del proyecto.
         escena = cargar_escena(args.escena)
