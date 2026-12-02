@@ -1,3 +1,10 @@
+"""Pruebas unitarias para el lector de escenas (src/scene.py) y la CLI (raytracer.py).
+
+Verifica la carga correcta de escenas válidas, la detección de archivos
+inexistentes o mal formados, las validaciones de esquema/rangos y la
+ejecución limpia de la interfaz de línea de comandos.
+"""
+
 import json
 import pytest
 
@@ -6,6 +13,7 @@ from src.scene import DatosEsfera, DatosPlano, SceneError, cargar_escena
 from src.vector import Vector3D
 
 
+# Escena base tomada del formato oficial de la especificación del proyecto
 ESCENA_VALIDA = {
     "imagen": {"ancho": 400, "alto": 225},
     "camara": {"posicion": [0, 1, 3], "mira_a": [0, 0, -3], "fov": 60},
@@ -20,6 +28,7 @@ ESCENA_VALIDA = {
 
 
 def test_cargar_escena_valida(tmp_path):
+    """Comprueba que una escena JSON válida se parsea correctamente a objetos tipados."""
     archivo = tmp_path / "escena.json"
     archivo.write_text(json.dumps(ESCENA_VALIDA), encoding="utf-8")
 
@@ -45,11 +54,13 @@ def test_cargar_escena_valida(tmp_path):
 
 
 def test_archivo_inexistente():
+    """Verifica que intentar cargar un archivo inexistente lance SceneError."""
     with pytest.raises(SceneError, match="No se encontró el archivo"):
         cargar_escena("no_existe_esta_escena.json")
 
 
 def test_json_mal_formado(tmp_path):
+    """Verifica que un archivo con sintaxis JSON inválida lance SceneError."""
     archivo = tmp_path / "rota.json"
     archivo.write_text('{"imagen": {"ancho": 400, }', encoding="utf-8")
 
@@ -58,6 +69,7 @@ def test_json_mal_formado(tmp_path):
 
 
 def test_falta_campo_obligatorio(tmp_path):
+    """Verifica que la ausencia de un campo obligatorio ('camara') lance SceneError."""
     datos = dict(ESCENA_VALIDA)
     del datos["camara"]
     archivo = tmp_path / "sin_camara.json"
@@ -68,6 +80,7 @@ def test_falta_campo_obligatorio(tmp_path):
 
 
 def test_color_fuera_de_rango(tmp_path):
+    """Verifica que se rechacen colores con canales fuera del intervalo [0, 1]."""
     datos = json.loads(json.dumps(ESCENA_VALIDA))
     datos["fondo"] = [1.5, 0.0, 0.0]
     archivo = tmp_path / "color_malo.json"
@@ -78,6 +91,7 @@ def test_color_fuera_de_rango(tmp_path):
 
 
 def test_radio_invalido(tmp_path):
+    """Verifica que una esfera con radio negativo o nulo sea rechazada."""
     datos = json.loads(json.dumps(ESCENA_VALIDA))
     datos["objetos"][0]["radio"] = -2
     archivo = tmp_path / "radio_negativo.json"
@@ -88,6 +102,7 @@ def test_radio_invalido(tmp_path):
 
 
 def test_tipo_objeto_desconocido(tmp_path):
+    """Verifica que un tipo de objeto no soportado lance SceneError."""
     datos = json.loads(json.dumps(ESCENA_VALIDA))
     datos["objetos"].append({"tipo": "piramide", "color": [1, 1, 1]})
     archivo = tmp_path / "tipo_malo.json"
@@ -98,6 +113,7 @@ def test_tipo_objeto_desconocido(tmp_path):
 
 
 def test_cli_escena_valida(tmp_path):
+    """Comprueba que la CLI retorne código 0 al recibir una escena válida."""
     archivo = tmp_path / "escena.json"
     archivo.write_text(json.dumps(ESCENA_VALIDA), encoding="utf-8")
 
@@ -106,6 +122,7 @@ def test_cli_escena_valida(tmp_path):
 
 
 def test_cli_archivo_inexistente_no_lanza_excepcion(capsys):
+    """Comprueba que la CLI maneje archivos faltantes por stderr y retorne código 1."""
     codigo = main(["no_existe.json", "salida.ppm", "--trabajadores", "2"])
     captura = capsys.readouterr()
 

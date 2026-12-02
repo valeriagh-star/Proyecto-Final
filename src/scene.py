@@ -1,3 +1,11 @@
+"""Módulo de lectura y validación de escenas en formato JSON.
+
+Convierte la descripción textual de una escena (imagen, cámara, fondo,
+luz ambiental, luces puntuales y objetos geométricos) en estructuras de
+datos tipadas listas para el motor de ray tracing, usando Vector3D para
+posiciones, normales y colores.
+"""
+
 from dataclasses import dataclass
 import json
 from pathlib import Path
@@ -12,12 +20,27 @@ class SceneError(Exception):
 
 @dataclass
 class ConfigImagen:
+    """Dimensiones en píxeles de la imagen de salida.
+
+    Attributes:
+        ancho: Número de columnas de la imagen (entero positivo).
+        alto: Número de filas de la imagen (entero positivo).
+    """
+
     ancho: int
     alto: int
 
 
 @dataclass
 class ConfigCamara:
+    """Configuración de la cámara virtual en la escena 3D.
+
+    Attributes:
+        posicion: Coordenadas del origen de la cámara.
+        mira_a: Punto hacia el que apunta la cámara.
+        fov: Campo de visión horizontal en grados, dentro de (0, 180).
+    """
+
     posicion: Vector3D
     mira_a: Vector3D
     fov: float
@@ -25,12 +48,28 @@ class ConfigCamara:
 
 @dataclass
 class Luz:
+    """Fuente de luz puntual en la escena.
+
+    Attributes:
+        posicion: Coordenadas de la fuente de luz en el espacio 3D.
+        intensidad: Intensidad luminosa (valor real mayor o igual a 0).
+    """
+
     posicion: Vector3D
     intensidad: float
 
 
 @dataclass
 class DatosEsfera:
+    """Datos geométricos y de color de una esfera.
+
+    Attributes:
+        tipo: Identificador del tipo de objeto ("esfera").
+        centro: Coordenadas del centro de la esfera.
+        radio: Radio de la esfera (valor positivo).
+        color: Color RGB normalizado en el intervalo [0, 1].
+    """
+
     tipo: str
     centro: Vector3D
     radio: float
@@ -39,6 +78,15 @@ class DatosEsfera:
 
 @dataclass
 class DatosPlano:
+    """Datos geométricos y de color de un plano infinito.
+
+    Attributes:
+        tipo: Identificador del tipo de objeto ("plano").
+        punto: Un punto cualquiera que pertenece al plano.
+        normal: Vector normal unitario del plano.
+        color: Color RGB normalizado en el intervalo [0, 1].
+    """
+
     tipo: str
     punto: Vector3D
     normal: Vector3D
@@ -50,6 +98,17 @@ ObjetoEscena = Union[DatosEsfera, DatosPlano]
 
 @dataclass
 class Escena:
+    """Representación completa y validada de una escena 3D.
+
+    Attributes:
+        imagen: Resolución de salida (ancho y alto).
+        camara: Parámetros de la cámara.
+        fondo: Color RGB de fondo cuando un rayo no intersecta objetos.
+        luz_ambiental: Coeficiente de iluminación ambiental en [0, 1].
+        luces: Lista con al menos una fuente de luz puntual.
+        objetos: Lista de esferas y planos que componen la escena.
+    """
+
     imagen: ConfigImagen
     camara: ConfigCamara
     fondo: Vector3D
@@ -59,14 +118,28 @@ class Escena:
 
 
 def _es_numero(valor) -> bool:
+    """Verifica que el valor sea int o float, excluyendo booleanos."""
     return isinstance(valor, (int, float)) and not isinstance(valor, bool)
 
 
 def _es_entero_positivo(valor) -> bool:
+    """Verifica que el valor sea un entero estrictamente mayor que cero."""
     return isinstance(valor, int) and not isinstance(valor, bool) and valor > 0
 
 
 def _validar_vector3d(valor, nombre_campo: str) -> Vector3D:
+    """Valida una lista de 3 números [x, y, z] y la convierte en Vector3D.
+
+    Args:
+        valor: Dato crudo leído del JSON.
+        nombre_campo: Nombre descriptivo del campo para mensajes de error.
+
+    Returns:
+        Instancia de Vector3D con las tres componentes.
+
+    Raises:
+        SceneError: Si el valor no es una lista de exactamente 3 números.
+    """
     if not isinstance(valor, list) or len(valor) != 3:
         raise SceneError(
             f"El campo '{nombre_campo}' debe ser una lista de 3 números [x, y, z]."
@@ -77,6 +150,18 @@ def _validar_vector3d(valor, nombre_campo: str) -> Vector3D:
 
 
 def _validar_color(valor, nombre_campo: str) -> Vector3D:
+    """Valida un color RGB [r, g, b] con componentes dentro de [0, 1].
+
+    Args:
+        valor: Dato crudo leído del JSON.
+        nombre_campo: Nombre descriptivo del campo para mensajes de error.
+
+    Returns:
+        Instancia de Vector3D que representa el color RGB.
+
+    Raises:
+        SceneError: Si el formato es inválido o algún canal sale de [0, 1].
+    """
     color = _validar_vector3d(valor, nombre_campo)
     for comp in (color.x, color.y, color.z):
         if comp < 0.0 or comp > 1.0:
@@ -87,12 +172,26 @@ def _validar_color(valor, nombre_campo: str) -> Vector3D:
 
 
 def _obtener_campo(diccionario: dict, clave: str, contexto: str):
+    """Extrae una clave obligatoria de un diccionario JSON.
+
+    Args:
+        diccionario: Objeto JSON donde buscar la clave.
+        clave: Nombre del campo obligatorio.
+        contexto: Ubicación en el JSON para reportar errores claros.
+
+    Returns:
+        Valor asociado a la clave.
+
+    Raises:
+        SceneError: Si la clave no está presente en el diccionario.
+    """
     if clave not in diccionario:
         raise SceneError(f"Falta el campo obligatorio '{clave}' en {contexto}.")
     return diccionario[clave]
 
 
 def _parsear_imagen(datos: dict) -> ConfigImagen:
+    """Valida y construye la configuración de resolución de la imagen."""
     if not isinstance(datos, dict):
         raise SceneError("El campo 'imagen' debe ser un objeto JSON.")
     ancho = _obtener_campo(datos, "ancho", "imagen")
@@ -103,6 +202,7 @@ def _parsear_imagen(datos: dict) -> ConfigImagen:
 
 
 def _parsear_camara(datos: dict) -> ConfigCamara:
+    """Valida y construye la configuración de la cámara virtual."""
     if not isinstance(datos, dict):
         raise SceneError("El campo 'camara' debe ser un objeto JSON.")
     posicion = _validar_vector3d(
@@ -120,6 +220,7 @@ def _parsear_camara(datos: dict) -> ConfigCamara:
 
 
 def _parsear_luces(datos) -> List[Luz]:
+    """Valida y construye la lista de fuentes de luz puntuales."""
     if not isinstance(datos, list) or len(datos) == 0:
         raise SceneError("El campo 'luces' debe ser una lista con al menos una luz puntual.")
     luces = []
@@ -138,6 +239,7 @@ def _parsear_luces(datos) -> List[Luz]:
 
 
 def _parsear_objetos(datos) -> List[ObjetoEscena]:
+    """Valida y construye la lista de objetos geométricos (esferas y planos)."""
     if not isinstance(datos, list):
         raise SceneError("El campo 'objetos' debe ser una lista.")
     objetos: List[ObjetoEscena] = []
@@ -167,6 +269,7 @@ def _parsear_objetos(datos) -> List[ObjetoEscena]:
             )
             if normal.norm() == 0:
                 raise SceneError(f"'{ctx}.normal' no puede ser el vector cero.")
+            # Se normaliza el vector normal para garantizar cálculos consistentes
             objetos.append(
                 DatosPlano(
                     tipo="plano", punto=punto, normal=normal.normalize(), color=color
@@ -180,7 +283,18 @@ def _parsear_objetos(datos) -> List[ObjetoEscena]:
 
 
 def cargar_escena(ruta_archivo: Union[str, Path]) -> Escena:
-    """Lee y valida un archivo de escena JSON y devuelve una instancia de Escena."""
+    """Lee, valida y parsea un archivo de escena JSON.
+
+    Args:
+        ruta_archivo: Ruta al archivo JSON de entrada.
+
+    Returns:
+        Instancia de Escena con todos los campos validados y convertidos.
+
+    Raises:
+        SceneError: Si el archivo no existe, no puede leerse, contiene JSON
+            mal formado o incumple alguna regla de validación del esquema.
+    """
     ruta = Path(ruta_archivo)
     if not ruta.exists():
         raise SceneError(f"No se encontró el archivo de escena: '{ruta}'.")
