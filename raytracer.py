@@ -32,8 +32,10 @@ def _entero_positivo(valor: str) -> int:
     ejecución y muestre un mensaje de error claro al usuario.
     """
     try:
+        # Convertimos el valor recibido, que es una cadena de texto, a entero.
         numero = int(valor)
     except ValueError as exc:
+        # Si el valor no representa un entero, mostramos un mensaje de error.
         raise argparse.ArgumentTypeError(
             f"El número de trabajadores debe ser un entero positivo, se recibió '{valor}'."
         ) from exc
@@ -88,11 +90,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     # Carga controlada para evitar tracebacks ante archivos inválidos o faltantes
     try:
+        # Leemos el archivo JSON y lo convertimos en una escena del proyecto.
         escena = cargar_escena(args.escena)
     except SceneError as exc:
         print(f"Error al cargar la escena: {exc}", file=sys.stderr)
         return 1
 
+    # Mostramos información general de la escena que se cargó.
+    # Incluye dimensiones, cantidad de objetos, luces y trabajadores.
     print(
         f"Escena cargada correctamente: {escena.imagen.ancho}x{escena.imagen.alto}, "
         f"{len(escena.objetos)} objeto(s), {len(escena.luces)} luz(ces), "
@@ -110,6 +115,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(f"Error al generar la imagen: {exc}", file=sys.stderr)
         return 1
 
+    # Si no ocurrió ningún error, confirmamos que la imagen se generó.
     print(f"Imagen generada correctamente: {args.salida}")
     return 0
 

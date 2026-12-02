@@ -73,6 +73,7 @@ def _construir_objetos(escena: Escena) -> List[Tuple[object, Material]]:
         material = Material(objeto.color, escena.luz_ambiental)
         objetos.append((geometria, material))
 
+    # Devolvemos la lista con todos los objetos preparados.
     return objetos
 
 
@@ -112,6 +113,9 @@ def _hay_sombra(
     Returns:
         bool: `True` si un objeto bloquea la luz; `False` si el camino está libre.
     """
+
+    # Se utiliza una distancia muy pequeña para evitar errores
+    # al lanzar el rayo desde la superficie de un objeto.
     epsilon = 1e-6
 
     # Si la luz está del mismo lado que la normal, desplazamos hacia afuera (+epsilon);
@@ -119,8 +123,10 @@ def _hay_sombra(
     desplazamiento = epsilon if normal.dot(direccion_luz) > 0 else -epsilon
     origen = punto + normal * desplazamiento
 
+    # Creamos un rayo que sale del punto y apunta hacia la luz.
     rayo_sombra = Ray(origen, direccion_luz)
 
+    # Revisamos si el rayo de sombra choca con alguno de los objetos.
     for geometria, material in objetos:
         distancia = geometria.intersect(rayo_sombra)
 
@@ -380,14 +386,27 @@ def write_ppm(pixel_matrix: List[List[Vector3D]], output_path: str) -> None:
         raise ValueError("La matriz de píxeles debe ser rectangular y no estar vacía.")
 
     with open(output_path, "w", encoding="utf-8") as archivo:
+
+        # P3 indica que el archivo utiliza el formato PPM en texto.
         archivo.write("P3\n")
+
+        # Escribimos el ancho y el alto de la imagen.
         archivo.write(f"{width} {height}\n")
+
+        # Indicamos que el valor máximo permitido para cada componente
+        # de color será 255.
         archivo.write("255\n")
 
         for fila in pixel_matrix:
             for color in fila:
+
+                # Limitamos los componentes del color al rango de 0 a 1
+                # para evitar valores fuera de los límites permitidos.
                 color = color.clamp()
 
+                # Convertimos los componentes del color al rango de 0 a 255.
+                # x representa el rojo, y el verde y z el azul.
+                # Multiplicamos por 255 y redondeamos para obtener enteros.
                 rojo = round(color.x * 255)
                 verde = round(color.y * 255)
                 azul = round(color.z * 255)
