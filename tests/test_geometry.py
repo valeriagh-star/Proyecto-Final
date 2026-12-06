@@ -1,4 +1,4 @@
-from src.geometry import Plane, Sphere
+from src.geometry import Plane, Sphere, Cube, Cylinder, Triangle
 from src.ray import Ray
 from src.vector import Vector3D
 
@@ -55,3 +55,79 @@ def test_normal_de_plano_es_constante_y_unitaria():
     plane = Plane(Vector3D(0, 0, -2), Vector3D(0, 0, 3))
 
     assert plane.normal_at(Vector3D(10, 5, -2)) == Vector3D(0, 0, 1)
+
+# El rayo impacta en el interior del triángulo y devuelve la distancia t correcta.
+def test_triangulo_interseccion_devuelve_t():
+    triangle = Triangle(
+        Vector3D(-1, -1, -3),
+        Vector3D(1, -1, -3),
+        Vector3D(0, 1, -3),
+    )
+    ray = Ray(Vector3D(0, 0, 0), Vector3D(0, 0, -1))
+
+    assert triangle.intersect(ray) == 3.0
+
+# El rayo pasa por fuera de los bordes del triángulo y devuelve None.
+def test_triangulo_sin_interseccion_devuelve_none():
+    triangle = Triangle(
+        Vector3D(-1, -1, -3),
+        Vector3D(1, -1, -3),
+        Vector3D(0, 1, -3),
+    )
+    ray = Ray(Vector3D(2, 2, 0), Vector3D(0, 0, -1))
+
+    assert triangle.intersect(ray) is None
+
+# La normal del triángulo es unitaria y perpendicular a su superficie.
+def test_normal_de_triangulo_es_unitaria():
+    triangle = Triangle(
+        Vector3D(-1, -1, -3),
+        Vector3D(1, -1, -3),
+        Vector3D(0, 1, -3),
+    )
+
+    assert triangle.normal_at(Vector3D(0, 0, -3)) == Vector3D(0, 0, 1)
+
+# El rayo golpea la cara frontal de un cubo de lado 2 centrado en (0, 0, -5).
+def test_cubo_interseccion_devuelve_t_mas_cercano():
+    cube = Cube(Vector3D(0, 0, -5), 2)
+    ray = Ray(Vector3D(0, 0, 0), Vector3D(0, 0, -1))
+
+    assert cube.intersect(ray) == 4.0
+
+# El rayo pasa a un costado del cubo sin tocarlo.
+def test_cubo_sin_interseccion_devuelve_none():
+    cube = Cube(Vector3D(0, 0, -5), 2)
+    ray = Ray(Vector3D(3, 0, 0), Vector3D(0, 0, -1))
+
+    assert cube.intersect(ray) is None
+
+# En cada cara del cubo, la normal apunta perpendicularmente hacia afuera.
+def test_normal_de_cubo_por_cara():
+    cube = Cube(Vector3D(0, 0, -5), 2)
+
+    assert cube.normal_at(Vector3D(0, 0, -4)) == Vector3D(0, 0, 1)
+    assert cube.normal_at(Vector3D(-1, 0, -5)) == Vector3D(-1, 0, 0)
+    assert cube.normal_at(Vector3D(0, 1, -5)) == Vector3D(0, 1, 0)
+
+# El rayo golpea el cuerpo lateral de un cilindro de radio 1 y altura 4 en (0, 0, -5).
+def test_cilindro_interseccion_cuerpo_lateral():
+    cylinder = Cylinder(Vector3D(0, 0, -5), radius=1.0, height=4.0)
+    ray = Ray(Vector3D(0, 0, 0), Vector3D(0, 0, -1))
+
+    assert cylinder.intersect(ray) == 4.0
+
+# El rayo apunta por encima de la altura del cilindro y no lo intersecta.
+def test_cilindro_sin_interseccion_fuera_de_altura():
+    cylinder = Cylinder(Vector3D(0, 0, -5), radius=1.0, height=4.0)
+    ray = Ray(Vector3D(0, 3, 0), Vector3D(0, 0, -1))
+
+    assert cylinder.intersect(ray) is None
+
+# El rayo cae verticalmente sobre la tapa superior del cilindro.
+def test_cilindro_interseccion_tapa_superior():
+    cylinder = Cylinder(Vector3D(0, 0, -5), radius=1.0, height=4.0)
+    ray = Ray(Vector3D(0, 5, -5), Vector3D(0, -1, 0))
+
+    assert cylinder.intersect(ray) == 3.0
+    assert cylinder.normal_at(Vector3D(0, 2, -5)) == Vector3D(0, 1, 0)

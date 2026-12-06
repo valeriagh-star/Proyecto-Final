@@ -74,6 +74,8 @@ class DatosEsfera:
     centro: Vector3D
     radio: float
     color: Vector3D
+    transparencia: float = 0.0
+    ior: float = 1.0
 
 
 @dataclass
@@ -91,9 +93,49 @@ class DatosPlano:
     punto: Vector3D
     normal: Vector3D
     color: Vector3D
+    transparencia: float = 0.0
+    ior: float = 1.0
 
 
-ObjetoEscena = Union[DatosEsfera, DatosPlano]
+@dataclass
+class DatosTriangulo:
+    tipo: str
+    v0: Vector3D
+    v1: Vector3D
+    v2: Vector3D
+    color: Vector3D
+    transparencia: float = 0.0
+    ior: float = 1.0
+
+
+@dataclass
+class DatosCubo:
+    tipo: str
+    centro: Vector3D
+    tamano: Union[float, Vector3D]
+    color: Vector3D
+    transparencia: float = 0.0
+    ior: float = 1.0
+
+
+@dataclass
+class DatosCilindro:
+    tipo: str
+    centro: Vector3D
+    radio: float
+    altura: float
+    eje: Vector3D
+    color: Vector3D
+    transparencia: float = 0.0
+    ior: float = 1.0
+
+ObjetoEscena = Union[
+    DatosEsfera,
+    DatosPlano,
+    DatosTriangulo,
+    DatosCubo,
+    DatosCilindro,
+]
 
 
 @dataclass
@@ -250,6 +292,14 @@ def _parsear_objetos(datos) -> List[ObjetoEscena]:
         tipo = _obtener_campo(item, "tipo", ctx)
         color = _validar_color(_obtener_campo(item, "color", ctx), f"{ctx}.color")
 
+        transparencia = item.get("transparencia", 0.0)
+        if not _es_numero(transparencia) or transparencia < 0.0 or transparencia > 1.0:
+            raise SceneError(f"'{ctx}.transparencia' debe ser un número en [0, 1].")
+
+        ior = item.get("ior", 1.0)
+        if not _es_numero(ior) or ior < 1.0:
+            raise SceneError(f"'{ctx}.ior' debe ser un número mayor o igual a 1.0.")
+
         if tipo == "esfera":
             centro = _validar_vector3d(
                 _obtener_campo(item, "centro", ctx), f"{ctx}.centro"
@@ -258,7 +308,8 @@ def _parsear_objetos(datos) -> List[ObjetoEscena]:
             if not _es_numero(radio) or radio <= 0:
                 raise SceneError(f"'{ctx}.radio' debe ser un número mayor a 0.")
             objetos.append(
-                DatosEsfera(tipo="esfera", centro=centro, radio=float(radio), color=color)
+                DatosEsfera(tipo="esfera", centro=centro, radio=float(radio), color=color, transparencia=float(transparencia), ior=float(ior)
+                )
             )
         elif tipo == "plano":
             punto = _validar_vector3d(
@@ -272,12 +323,65 @@ def _parsear_objetos(datos) -> List[ObjetoEscena]:
             # Se normaliza el vector normal para garantizar cálculos consistentes
             objetos.append(
                 DatosPlano(
-                    tipo="plano", punto=punto, normal=normal.normalize(), color=color
+                    tipo="plano", punto=punto, normal=normal.normalize(), color=color, transparencia=float(transparencia), ior=float(ior)
+                )
+            )
+        elif tipo == "triangulo":
+            v0 = _validar_vector3d(_obtener_campo(item, "v0", ctx), f"{ctx}.v0")
+            v1 = _validar_vector3d(_obtener_campo(item, "v1", ctx), f"{ctx}.v1")
+            v2 = _validar_vector3d(_obtener_campo(item, "v2", ctx), f"{ctx}.v2")
+            if (v1 - v0).cross(v2 - v0).norm() == 0:
+                raise SceneError(
+                    f"Los vértices en '{ctx}' son colineales y no forman un triángulo válido."
+                )
+            objetos.append(
+                DatosTriangulo(tipo="triangulo", v0=v0, v1=v1, v2=v2, color=color, transparencia=float(transparencia), ior=float(ior)
+                )
+            )
+        elif tipo == "cubo":
+            centro = _validar_vector3d(
+                _obtener_campo(item, "centro", ctx), f"{ctx}.centro"
+            )
+            tamano_raw = _obtener_campo(item, "tamano", ctx)
+            if _es_numero(tamano_raw):
+                if tamano_raw <= 0:
+                    raise SceneError(f"'{ctx}.tamano' debe ser mayor a 0.")
+                tamano: Union[float, Vector3D] = float(tamano_raw)
+            else:
+                tamano = _validar_vector3d(tamano_raw, f"{ctx}.tamano")
+                if tamano.x <= 0 or tamano.y <= 0 or tamano.z <= 0:
+                    raise SceneError(
+                        f"Todas las dimensiones de '{ctx}.tamano' deben ser mayores a 0."
+                    )
+            objetos.append(
+                DatosCubo(tipo="cubo", centro=centro, tamano=tamano, color=color, transparencia=float(transparencia), ior=float(ior)
+                )
+            )
+        elif tipo == "cilindro":
+            centro = _validar_vector3d(
+                _obtener_campo(item, "centro", ctx), f"{ctx}.centro"
+            )
+            radio = _obtener_campo(item, "radio", ctx)
+            if not _es_numero(radio) or radio <= 0:
+                raise SceneError(f"'{ctx}.radio' debe ser un número mayor a 0.")
+            altura = _obtener_campo(item, "altura", ctx)
+            if not _es_numero(altura) or altura <= 0:
+                raise SceneError(f"'{ctx}.altura' debe ser un número mayor a 0.")
+            if "eje" in item:
+                eje = _validar_vector3d(item["eje"], f"{ctx}.eje")
+                if eje.norm() == 0:
+                    raise SceneError(f"'{ctx}.eje' no puede ser el vector cero.")
+                eje = eje.normalize()
+            else:
+                eje = Vector3D(0.0, 1.0, 0.0)
+            objetos.append(
+                DatosCilindro(tipo="cilindro", centro=centro, radio=float(radio), altura=float(altura), eje=eje, color=color, transparencia=float(transparencia), ior=float(ior)
                 )
             )
         else:
             raise SceneError(
-                f"Tipo de objeto no soportado en '{ctx}': '{tipo}'. Use 'esfera' o 'plano'."
+                f"Tipo de objeto no soportado en '{ctx}': '{tipo}'. "
+                "Use 'esfera', 'plano', 'triangulo', 'cubo' o 'cilindro'."
             )
     return objetos
 

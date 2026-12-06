@@ -2,7 +2,7 @@ import pytest
 
 from src.renderer import write_ppm,renderizar, _hay_sombra
 from src.vector import Vector3D
-from src.scene import Escena, ConfigImagen, ConfigCamara, Luz, DatosEsfera, DatosPlano
+from src.scene import Escena, ConfigImagen, ConfigCamara, Luz, DatosEsfera, DatosPlano, DatosCilindro, DatosCubo, DatosTriangulo
 from src.geometry import Sphere 
 
 
@@ -406,3 +406,94 @@ def test_renderizar_plano_con_color_ambiental(tmp_path):
 
     # Comprobamos que el plano aparezca con su color verde.
     assert "0 255 0" in colores
+
+# Comprueba que las nuevas figuras (triángulo, cubo y cilindro)
+# se instancien y se rendericen correctamente en la escena.
+def test_renderizar_triangulo_cubo_y_cilindro(tmp_path):
+    escena = Escena(
+        imagen=ConfigImagen(ancho=5, alto=5),
+        camara=ConfigCamara(
+            posicion=Vector3D(0, 0, 0),
+            mira_a=Vector3D(0, 0, -1),
+            fov=90,
+        ),
+        fondo=Vector3D(0, 0, 0),
+        luz_ambiental=1.0,
+        luces=[
+            Luz(posicion=Vector3D(0, 5, 0), intensidad=0.0)
+        ],
+        objetos=[
+            DatosTriangulo(
+                tipo="triangulo",
+                v0=Vector3D(-0.5, -0.5, -3),
+                v1=Vector3D(0.5, -0.5, -3),
+                v2=Vector3D(0.0, 0.5, -3),
+                color=Vector3D(1, 0, 0),
+            ),
+            DatosCubo(
+                tipo="cubo",
+                centro=Vector3D(-2.0, 0, -3),
+                tamano=1.0,
+                color=Vector3D(0, 1, 0),
+            ),
+            DatosCilindro(
+                tipo="cilindro",
+                centro=Vector3D(2.0, 0, -3),
+                radio=0.5,
+                altura=1.0,
+                eje=Vector3D(0, 1, 0),
+                color=Vector3D(0, 0, 1),
+            ),
+        ],
+    )
+
+    archivo = tmp_path / "nuevas_figuras.ppm"
+    renderizar(escena, archivo)
+
+    contenido = archivo.read_text(encoding="utf-8").splitlines()
+    colores = contenido[3:]
+
+    assert "255 0 0" in colores  # Triángulo rojo
+    assert "0 255 0" in colores  # Cubo verde
+    assert "0 0 255" in colores  # Cilindro azul
+
+# Comprueba que un objeto transparente refracte el rayo y deje ver el color del objeto situado detrás de él.
+def test_renderizar_esfera_transparente_con_refraccion(tmp_path):
+    escena = Escena(
+        imagen=ConfigImagen(ancho=3, alto=3),
+        camara=ConfigCamara(
+            posicion=Vector3D(0, 0, 0),
+            mira_a=Vector3D(0, 0, -1),
+            fov=90,
+        ),
+        fondo=Vector3D(0, 0, 0),
+        luz_ambiental=1.0,
+        luces=[Luz(posicion=Vector3D(0, 5, 0), intensidad=0.0)],
+        objetos=[
+            # Esfera frontal completamente transparente (vidrio, ior=1.5)
+            DatosEsfera(
+                tipo="esfera",
+                centro=Vector3D(0, 0, -2),
+                radio=0.8,
+                color=Vector3D(0, 0, 0),
+                transparencia=1.0,
+                ior=1.5,
+            ),
+            # Plano trasero azul visible a través de la esfera refractiva
+            DatosPlano(
+                tipo="plano",
+                punto=Vector3D(0, 0, -5),
+                normal=Vector3D(0, 0, 1),
+                color=Vector3D(0, 0, 1),
+            ),
+        ],
+    )
+
+    archivo = tmp_path / "refraccion.ppm"
+    renderizar(escena, archivo)
+
+    contenido = archivo.read_text(encoding="utf-8").splitlines()
+    colores = contenido[3:]
+
+    # El rayo central atraviesa la esfera transparente e impacta el plano azul
+    assert "0 0 255" in colores
