@@ -54,6 +54,19 @@ Para consultar la descripción detallada de cada escena y sus parámetros, revis
 ## Ejecución de pruebas
 Para correr toda la suite de pruebas unitarias (vectores, rayos, cámara, figuras geométricas, materiales, escenas, renderizador y paralelismo): `pytest -v`.
 
+## Verificación de la CLI y manejo de errores
+La interfaz de línea de comandos valida las entradas antes de iniciar el renderizado y captura excepciones **(SceneError y errores de archivo o argumentos)** para mostrar mensajes descriptivos sin interrupciones no controladas:
+
+```bash
+python3 raytracer.py archivo_inexistente.json salida.ppm --trabajadores 4
+```
+
+- **Salida esperada:**
+
+```bash
+Error al cargar la escena: No se encontró el archivo de escena: 'archivo_inexistente.json'.
+```
+
 ## Extras implementados
 Además de las figuras base (esfera y plano), la iluminación, las sombras, la reflexión y el renderizado paralelo, se implementaron los siguientes extras:
 
