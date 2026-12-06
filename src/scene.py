@@ -184,7 +184,7 @@ class Escena:
         fondo: Color RGB de fondo cuando un rayo no intersecta objetos.
         luz_ambiental: Coeficiente de iluminación ambiental en [0, 1].
         luces: Lista con al menos una fuente de luz puntual.
-        objetos: Lista de esferas y planos que componen la escena.
+        objetos: Lista de figuras geométricas (esferas, planos, triángulos, cubos, cilindros).
     """
 
     imagen: ConfigImagen
