@@ -34,6 +34,7 @@ def test_cargar_escena_valida(tmp_path):
 
     escena = cargar_escena(archivo)
 
+    # Verifica dimensiones de imagen, cámara, fondo, luz ambiental y luces
     assert escena.imagen.ancho == 400
     assert escena.imagen.alto == 225
     assert escena.camara.posicion == Vector3D(0, 1, 3)
@@ -44,7 +45,8 @@ def test_cargar_escena_valida(tmp_path):
     assert len(escena.luces) == 1
     assert escena.luces[0].posicion == Vector3D(5, 5, 0)
     assert escena.luces[0].intensidad == 1.0
-
+    
+    # Verifica que los objetos se hayan parseado correctamente a sus clases específicas
     assert len(escena.objetos) == 2
     assert isinstance(escena.objetos[0], DatosEsfera)
     assert escena.objetos[0].centro == Vector3D(0, 0, -3)
@@ -179,7 +181,7 @@ def test_cargar_nuevas_figuras_y_refraccion(tmp_path):
     assert isinstance(escena.objetos[2], DatosCilindro)
     assert escena.objetos[2].eje == Vector3D(0.0, 1.0, 0.0)
 
-
+    # Verifica esfera con transparencia e índice de refracción
     assert isinstance(escena.objetos[3], DatosEsfera)
     assert escena.objetos[3].transparencia == 0.85
     assert escena.objetos[3].ior == 1.5
