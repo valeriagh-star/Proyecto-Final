@@ -22,7 +22,7 @@ class SceneError(Exception):
 class ConfigImagen:
     """Dimensiones en píxeles de la imagen de salida.
 
-    Attributes:
+    Atributos:
         ancho: Número de columnas de la imagen (entero positivo).
         alto: Número de filas de la imagen (entero positivo).
     """
@@ -35,7 +35,7 @@ class ConfigImagen:
 class ConfigCamara:
     """Configuración de la cámara virtual en la escena 3D.
 
-    Attributes:
+    Atributos:
         posicion: Coordenadas del origen de la cámara.
         mira_a: Punto hacia el que apunta la cámara.
         fov: Campo de visión horizontal en grados, dentro de (0, 180).
@@ -50,7 +50,7 @@ class ConfigCamara:
 class Luz:
     """Fuente de luz puntual en la escena.
 
-    Attributes:
+    Atributos:
         posicion: Coordenadas de la fuente de luz en el espacio 3D.
         intensidad: Intensidad luminosa (valor real mayor o igual a 0).
     """
@@ -63,7 +63,7 @@ class Luz:
 class DatosEsfera:
     """Datos geométricos y de color de una esfera.
 
-    Attributes:
+    Atributos:
         tipo: Identificador del tipo de objeto ("esfera").
         centro: Coordenadas del centro de la esfera.
         radio: Radio de la esfera (valor positivo).
@@ -82,7 +82,7 @@ class DatosEsfera:
 class DatosPlano:
     """Datos geométricos y de color de un plano infinito.
 
-    Attributes:
+    Atributos:
         tipo: Identificador del tipo de objeto ("plano").
         punto: Un punto cualquiera que pertenece al plano.
         normal: Vector normal unitario del plano.
@@ -99,6 +99,18 @@ class DatosPlano:
 
 @dataclass
 class DatosTriangulo:
+    """Datos geométricos y ópticos de un triángulo definido por tres vértices.
+
+    Atributos:
+        tipo: Identificador del tipo de objeto ("triangulo").
+        v0: Coordenadas del primer vértice.
+        v1: Coordenadas del segundo vértice.
+        v2: Coordenadas del tercer vértice.
+        color: Color RGB normalizado en el intervalo [0, 1].
+        transparencia: Fracción de luz transmitida por refracción en [0, 1].
+        ior: Índice de refracción del material (>= 1.0).
+    """
+
     tipo: str
     v0: Vector3D
     v1: Vector3D
@@ -110,6 +122,17 @@ class DatosTriangulo:
 
 @dataclass
 class DatosCubo:
+    """Datos geométricos y ópticos de un cubo o caja alineada a los ejes (AABB).
+
+    Atributos:
+        tipo: Identificador del tipo de objeto ("cubo").
+        centro: Coordenadas del centro del cubo.
+        tamano: Longitud uniforme de lado (float) o dimensiones [dx, dy, dz] (Vector3D).
+        color: Color RGB normalizado en el intervalo [0, 1].
+        transparencia: Fracción de luz transmitida por refracción en [0, 1].
+        ior: Índice de refracción del material (>= 1.0).
+    """
+
     tipo: str
     centro: Vector3D
     tamano: Union[float, Vector3D]
@@ -120,6 +143,19 @@ class DatosCubo:
 
 @dataclass
 class DatosCilindro:
+    """Datos geométricos y ópticos de un cilindro finito.
+
+    Atributos:
+        tipo: Identificador del tipo de objeto ("cilindro").
+        centro: Coordenadas del punto medio del cilindro.
+        radio: Radio de la sección circular (valor positivo).
+        altura: Altura total del cilindro (valor positivo).
+        eje: Vector unitario de orientación del eje del cilindro.
+        color: Color RGB normalizado en el intervalo [0, 1].
+        transparencia: Fracción de luz transmitida por refracción en [0, 1].
+        ior: Índice de refracción del material (>= 1.0).
+    """
+
     tipo: str
     centro: Vector3D
     radio: float
@@ -142,7 +178,7 @@ ObjetoEscena = Union[
 class Escena:
     """Representación completa y validada de una escena 3D.
 
-    Attributes:
+    Atributos:
         imagen: Resolución de salida (ancho y alto).
         camara: Parámetros de la cámara.
         fondo: Color RGB de fondo cuando un rayo no intersecta objetos.
@@ -281,7 +317,7 @@ def _parsear_luces(datos) -> List[Luz]:
 
 
 def _parsear_objetos(datos) -> List[ObjetoEscena]:
-    """Valida y construye la lista de objetos geométricos (esferas y planos)."""
+    """Valida y construye la lista de objetos geométricos soportados en la escena."""
     if not isinstance(datos, list):
         raise SceneError("El campo 'objetos' debe ser una lista.")
     objetos: List[ObjetoEscena] = []
@@ -292,6 +328,7 @@ def _parsear_objetos(datos) -> List[ObjetoEscena]:
         tipo = _obtener_campo(item, "tipo", ctx)
         color = _validar_color(_obtener_campo(item, "color", ctx), f"{ctx}.color")
 
+        # Propiedades ópticas opcionales para refracción (Ley de Snell)
         transparencia = item.get("transparencia", 0.0)
         if not _es_numero(transparencia) or transparencia < 0.0 or transparencia > 1.0:
             raise SceneError(f"'{ctx}.transparencia' debe ser un número en [0, 1].")
@@ -330,6 +367,7 @@ def _parsear_objetos(datos) -> List[ObjetoEscena]:
             v0 = _validar_vector3d(_obtener_campo(item, "v0", ctx), f"{ctx}.v0")
             v1 = _validar_vector3d(_obtener_campo(item, "v1", ctx), f"{ctx}.v1")
             v2 = _validar_vector3d(_obtener_campo(item, "v2", ctx), f"{ctx}.v2")
+            # Se verifica mediante producto cruz que los tres vértices no sean colineales
             if (v1 - v0).cross(v2 - v0).norm() == 0:
                 raise SceneError(
                     f"Los vértices en '{ctx}' son colineales y no forman un triángulo válido."
@@ -343,6 +381,7 @@ def _parsear_objetos(datos) -> List[ObjetoEscena]:
                 _obtener_campo(item, "centro", ctx), f"{ctx}.centro"
             )
             tamano_raw = _obtener_campo(item, "tamano", ctx)
+            # Admite tanto un escalar uniforme como un vector de dimensiones [dx, dy, dz]
             if _es_numero(tamano_raw):
                 if tamano_raw <= 0:
                     raise SceneError(f"'{ctx}.tamano' debe ser mayor a 0.")
@@ -367,6 +406,7 @@ def _parsear_objetos(datos) -> List[ObjetoEscena]:
             altura = _obtener_campo(item, "altura", ctx)
             if not _es_numero(altura) or altura <= 0:
                 raise SceneError(f"'{ctx}.altura' debe ser un número mayor a 0.")
+            # Si no se especifica un eje en el JSON, se asume alineado con el eje vertical Y
             if "eje" in item:
                 eje = _validar_vector3d(item["eje"], f"{ctx}.eje")
                 if eje.norm() == 0:

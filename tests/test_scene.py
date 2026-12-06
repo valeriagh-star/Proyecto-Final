@@ -80,7 +80,7 @@ def test_falta_campo_obligatorio(tmp_path):
 
 
 def test_color_fuera_de_rango(tmp_path):
-    """Verifica que se rechacen colores con canales fuera del intervalo [0, 1]."""
+    """Verifica que se rechacen colores con canales fuera del intervalo [0,1]."""
     datos = json.loads(json.dumps(ESCENA_VALIDA))
     datos["fondo"] = [1.5, 0.0, 0.0]
     archivo = tmp_path / "color_malo.json"
@@ -130,6 +130,7 @@ def test_cli_archivo_inexistente_no_lanza_excepcion(capsys):
     assert "Error al cargar la escena" in captura.err
 
 def test_cargar_nuevas_figuras_y_refraccion(tmp_path):
+    """Verifica el parseo de triángulo, cubo, cilindro y parámetros de refracción."""
     datos = json.loads(json.dumps(ESCENA_VALIDA))
     datos["objetos"] = [
         {
@@ -166,14 +167,18 @@ def test_cargar_nuevas_figuras_y_refraccion(tmp_path):
 
     escena = cargar_escena(archivo)
 
+    # Verifica triángulo y coordenadas de sus vértices
     assert isinstance(escena.objetos[0], DatosTriangulo)
     assert escena.objetos[0].v2 == Vector3D(0, 2, -2)
 
+    # Verifica cubo con dimensiones vectoriales [dx, dy, dz]
     assert isinstance(escena.objetos[1], DatosCubo)
     assert escena.objetos[1].tamano == Vector3D(1.0, 2.0, 1.5)
 
+    # Verifica cilindro y su eje vertical por defecto
     assert isinstance(escena.objetos[2], DatosCilindro)
     assert escena.objetos[2].eje == Vector3D(0.0, 1.0, 0.0)
+
 
     assert isinstance(escena.objetos[3], DatosEsfera)
     assert escena.objetos[3].transparencia == 0.85
@@ -181,6 +186,7 @@ def test_cargar_nuevas_figuras_y_refraccion(tmp_path):
 
 
 def test_triangulo_colineal_invalido(tmp_path):
+    """Verifica que tres vértices alineados en la misma recta lancen SceneError."""
     datos = json.loads(json.dumps(ESCENA_VALIDA))
     datos["objetos"] = [
         {
@@ -199,7 +205,9 @@ def test_triangulo_colineal_invalido(tmp_path):
 
 
 def test_parametros_refraccion_invalidos(tmp_path):
+    """Verifica el rechazo de transparencia fuera de [0,1] e IOR menor a 1.0."""
     datos = json.loads(json.dumps(ESCENA_VALIDA))
+    # Caso 1: transparencia mayor a 1.0
     datos["objetos"][0]["transparencia"] = 1.5
     archivo = tmp_path / "transp_mala.json"
     archivo.write_text(json.dumps(datos), encoding="utf-8")
@@ -207,6 +215,7 @@ def test_parametros_refraccion_invalidos(tmp_path):
     with pytest.raises(SceneError, match="transparencia"):
         cargar_escena(archivo)
 
+    # Caso 2: índice de refracción menor a 1.0
     datos["objetos"][0]["transparencia"] = 0.5
     datos["objetos"][0]["ior"] = 0.8
     archivo.write_text(json.dumps(datos), encoding="utf-8")
