@@ -154,8 +154,7 @@ Explícame qué comprueba cada una de mis pruebas unitarias de iluminación.
 
 | Qué produjo la herramienta | ¿Aceptado, modificado o descartado? | Por qué | Dónde quedó (archivo / commit) |
 |---|---|---|---|
-| Idea de juntar (y, escena) en una sola tupla para _renderizar_fila y usar Pool.map. | Modificado | Lo adapté a nuestra clase Escena y le dejé un 
-`if trabajadores == 1:` para que cuando corra secuencial no pierda tiempo creando procesos innecesarios. | `src/renderer.py` (renderizar_escena, _renderizar_fila) |
+| Idea de juntar (y, escena) en una sola tupla para _renderizar_fila y usar Pool.map. | Modificado | Lo adapté a nuestra clase Escena y le dejé un `if trabajadores == 1:` para que cuando corra secuencial no pierda tiempo creando procesos innecesarios. | `src/renderer.py` (renderizar_escena, _renderizar_fila) |
 | Una función temporal para calcular los rayos de cámara dentro de `src/renderer.py` mientras mis compañeros terminaban `camera.py`. | Descartado | En cuanto subieron `src/camera.py`, borré esa función provisional y conecté directamente `Camera.generate_ray(x, y)` y `_hay_sombra`. | `src/renderer.py` **(commit b10b0b0)** |
 | Ajustes en coordenadas de luces/cámara para los JSON de prueba y comentarios explicativos en el código. | Modificado | Probé los valores en las escenas hasta que se vieran bien las sombras y dejé los comentarios solo en `src/renderer.py` y `raytracer.py` sin tocar `src/camera.py` para respetar el archivo de mi compañera. | `scenes/*.json`, `src/renderer.py`, `raytracer.py` |
 | Explicación de la fórmula **P(t) = O + tD** y del significado de **t**. | Aceptado | Ayudó a entender cómo se obtienen puntos sobre el rayo. | Concepto para `src/ray.py`; **(commit 6fefbf4)** |
@@ -200,10 +199,12 @@ Explícame qué comprueba cada una de mis pruebas unitarias de iluminación.
 ### 5.1 ¿Qué limitación concreta observaron **en esta actividad**?
 La IA no puede ver al mismo tiempo lo que están subiendo los demás integrantes del equipo en otras ramas de GitHub; por eso, cuando juntamos el paralelismo con la parte de `camera.py` y `renderer.py`, hubo choques en los nombres y parámetros de las funciones y tuvimos que arreglar el merge a mano.
 La herramienta no siempre conoce el estado actual de nuestro repositorio, por lo que sus indicaciones deben comprobarse antes de ejecutarlas. Fue necesario compartir los resultados de los comandos para recibir instrucciones adecuadas a la situación real del proyecto.
+
 ---
 
 ### 5.2 ¿Qué harían distinto la próxima vez?
 La próxima vez nos pondríamos de acuerdo desde el primer día en los nombres exactos de las clases, funciones, parámetros y formatos de datos antes de separarnos a trabajar en ramas distintas. También integraríamos nuestros avances más seguido hacia `main` corriendo las pruebas unitarias en cada paso para evitar que se acumulen conflictos al final, y trataríamos de usar la IA meramente para resolver dudas puntuales, aclarar conceptos y revisar casos borde, en lugar de apoyarnos tanto en ella para realizar código.
+
 ---
 
 ## Firma
