@@ -58,6 +58,9 @@ El renderizador genera imágenes en formato de texto plano **PPM (`P3`)**. Para 
 
   ```bash
   python3 -c "from PIL import Image; Image.open('scenes/escena1_basica.ppm').save('scenes/escena1_basica.png')"
+  python3 -c "from PIL import Image; Image.open('scenes/escena2_dos_luces.ppm').save('scenes/escena2_dos_luces.png')"
+  python3 -c "from PIL import Image; Image.open('scenes/escena3_benchmark.ppm').save('scenes/escena3_benchmark.png')"
+  python3 -c "from PIL import Image; Image.open('scenes/escena_extras.ppm').save('scenes/escena_extras.png')"  
   ```
 
 ## Ejecución de pruebas
