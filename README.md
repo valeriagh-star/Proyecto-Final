@@ -51,6 +51,15 @@ python3 raytracer.py scenes/escena_extras.json scenes/escena_extras.ppm --trabaj
 
 Para consultar la descripción detallada de cada escena y sus parámetros, revisar scenes/SCENES.md.
 
+## Conversión de salida `.ppm` a `.png`
+El renderizador genera imágenes en formato de texto plano **PPM (`P3`)**. Para convertirlas a **PNG** desde la terminal, se puede utilizar el siguiente comando:
+
+* **Con Python y Pillow:**
+
+  ```bash
+  python3 -c "from PIL import Image; Image.open('scenes/escena1_basica.ppm').save('scenes/escena1_basica.png')"
+  ```
+
 ## Ejecución de pruebas
 Para correr toda la suite de pruebas unitarias (vectores, rayos, cámara, figuras geométricas, materiales, escenas, renderizador y paralelismo): `pytest -v`.
 
